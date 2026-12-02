@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{{ 'Регистрация' if mode == 'register' else 'Вход' }} — Sentiment</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='4') }}">
+  <script defer src="{{ url_for('static', filename='auth.js', v='4') }}"></script>
+</head>
+<body class="auth-body" data-initial-mode="{{ mode }}" data-home-url="{{ url_for('index') }}">
+  {% set registering = mode == 'register' %}
+  <div class="auth-layout">
+    <div class="auth-hero">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Sentiment</span></div>
+      <div class="hero-content">
+        <p class="hero-title">Анализ<br class="hero-break"> тональности</p>
+        <p class="hero-description">Определяйте эмоциональную окраску текста и возвращайтесь к результатам в личной истории.</p>
+        <div class="hero-chart" aria-hidden="true">
+          <i style="--amplitude: 16%"></i><i style="--amplitude: 29%"></i><i style="--amplitude: 44%"></i><i style="--amplitude: 24%"></i><i style="--amplitude: 53%"></i><i style="--amplitude: 71%"></i><i style="--amplitude: 90%"></i><i style="--amplitude: 67%"></i><i style="--amplitude: 45%"></i><i style="--amplitude: 62%"></i><i style="--amplitude: 35%"></i><i style="--amplitude: 22%"></i><i style="--amplitude: 13%"></i>
+        </div>
+      </div>
+      <p class="auth-local">Данные хранятся на этом компьютере.</p>
+    </div>
+
+    <main class="auth-main">
+      <div class="auth-card">
+        <h1 id="auth-title">{{ 'Создать аккаунт' if registering else 'Вход в аккаунт' }}</h1>
+        <nav class="auth-tabs" aria-label="Вход и регистрация">
+          <a href="{{ url_for('login_page') }}" data-mode="login"{% if not registering %} aria-current="page"{% endif %}>Вход</a>
+          <a href="{{ url_for('login_page', mode='register') }}" data-mode="register"{% if registering %} aria-current="page"{% endif %}>Регистрация</a>
+        </nav>
+        <form id="auth-form" class="auth-form" method="post" action="{{ url_for('login_page') }}" data-login="{{ url_for('login') }}" data-register="{{ url_for('register') }}">
+          <fieldset id="register-fields"{% if not registering %} hidden disabled{% endif %}>
+            <legend class="sr-only">Данные для профиля</legend>
+            <div class="field-row">
+              <label class="field" for="auth-last-name">Фамилия
+                <input id="auth-last-name" name="last_name" minlength="2" maxlength="60" autocomplete="family-name" required>
+              </label>
+              <label class="field" for="auth-first-name">Имя
+                <input id="auth-first-name" name="first_name" minlength="2" maxlength="60" autocomplete="given-name" required>
+              </label>
+            </div>
+            <label class="field" for="auth-birth-year">Год рождения
+              <input id="auth-birth-year" name="birth_year" type="number" min="1900" max="{{ current_year }}" step="1" inputmode="numeric" autocomplete="bday-year" placeholder="Например, 1998" required>
+            </label>
+          </fieldset>
+          <label class="field" for="auth-username">Логин
+            <input id="auth-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"{% if registering %} minlength="3" maxlength="30"{% endif %} required>
+          </label>
+          <div class="field">
+            <label for="auth-password">Пароль</label>
+            <input id="auth-password" name="password" type="password" autocomplete="{{ 'new-password' if registering else 'current-password' }}"{% if registering %} minlength="8" aria-describedby="password-hint"{% endif %} required>
+            <span id="password-hint" class="field-hint"{% if not registering %} hidden{% endif %}>От 8 до 128 символов</span>
+          </div>
+          <label id="confirm-wrap" class="field" for="auth-confirm"{% if not registering %} hidden{% endif %}>Повторите пароль
+            <input id="auth-confirm" name="confirm" type="password" autocomplete="new-password"{% if registering %} required{% else %} disabled{% endif %}>
+          </label>
+          <p id="auth-error" class="feedback feedback-error" role="alert" hidden></p>
+          <button id="auth-submit" class="button primary auth-submit" type="submit">
+            <span id="auth-submit-label">{{ 'Создать аккаунт' if registering else 'Войти' }}</span><span aria-hidden="true">→</span>
+          </button>
+        </form>
+        <noscript><p class="feedback feedback-error">Для входа и регистрации включите JavaScript.</p></noscript>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+history.db
+history_before_import.db
+.flask_secret
+.pytest_cache/

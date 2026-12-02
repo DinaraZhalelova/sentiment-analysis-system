@@ -1,18 +1,191 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sentiment — анализ тональности</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}"></head>
-<body><div class="layout"><aside><div class="logo"><b>S</b><div><strong>sentiment</strong><small>TEXT ANALYTICS</small></div></div>
-<div class="label">РАБОЧЕЕ ПРОСТРАНСТВО</div><button class="nav active" data-view="analyze">✳　Анализ текста</button><button class="nav" data-view="history">◷　История анализов</button>
-<div class="side-status"><i></i><div><b>Система анализа</b><small id="status">Проверка модели…</small></div></div></aside>
-<main><header><div><small>ИНСТРУМЕНТ АНАЛИЗА</small><h1 id="title">Анализ тональности текста</h1></div><span class="pill">● Локальное приложение</span></header>
-<section id="analyze" class="view"><div class="intro"><div><h2>Что говорит этот текст?</h2><p>Введите сообщение — система определит его эмоциональную окраску.</p></div><div class="spark">✦</div></div>
-<div class="columns"><article class="card"><div class="cardhead"><h3><em>01</em> Исходный текст</h3><small id="count">0 / 4000</small></div>
-<textarea id="text" maxlength="4000" placeholder="Например: Мне очень понравился этот сервис. Всё работает быстро и удобно!"></textarea>
-<div class="examples"><span>Попробуйте пример:</span><button data-text="Очень понравился результат! Всё отлично работает, спасибо за качественный сервис." class="pos">Позитивный</button><button data-text="Заказ был оформлен сегодня, доставка запланирована на завтра." class="neu">Нейтральный</button><button data-text="Очень разочарован качеством. Всё работает плохо, а поддержка не помогла." class="neg">Негативный</button></div>
-<div class="actions"><button id="clear" class="secondary">Очистить поле</button><button id="go" class="primary">Анализировать　→</button></div><div id="error" class="error hidden"></div></article>
-<article class="card result"><div class="cardhead"><h3><em>02</em> Результат анализа</h3><small class="tag">РЕЗУЛЬТАТ</small></div>
-<div id="empty" class="empty"><div class="orb">✧</div><b>Здесь появится результат</b><p>Отправьте текст на анализ, чтобы увидеть категорию тональности и оценку модели.</p></div>
-<div id="output" class="hidden output"><div id="face" class="face">☺</div><h2 id="sentiment">Положительная</h2><p id="desc"></p><div class="meter-label"><span>Оценка уверенности</span><b id="confidence">0%</b></div><div class="track"><div id="bar"></div></div><div class="meta"><span>Метод анализа</span><b id="method"></b></div><div class="meta"><span>Время</span><b id="created"></b></div></div></article></div>
-<div class="note"><b>i</b><p><strong>Важно:</strong> результат автоматического анализа является оценкой модели. Ирония, сарказм и контекст могут влиять на точность классификации.</p></div></section>
-<section id="history" class="view hidden"><div class="intro"><div><h2>История ваших анализов</h2><p>Последние результаты сохраняются в базе данных приложения.</p></div><div class="spark">◷</div></div><article class="card"><div class="cardhead"><h3><em>03</em> Сохранённые результаты</h3><button id="clear-history" class="danger">Очистить историю</button></div><div id="history-list" class="history-list">Загрузка истории…</div></article></section>
-<footer><span>Sentiment Analysis System</span><span>Учебный программный проект</span></footer></main></div><script src="{{ url_for('static',filename='app.js') }}"></script></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Sentiment — анализ тональности</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='5') }}">
+  <script defer src="{{ url_for('static', filename='app.js', v='5') }}"></script>
+</head>
+<body data-login-url="{{ url_for('login_page') }}">
+  <a class="skip-link" href="#workspace">К содержимому</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Sentiment</span></div>
+      <nav class="navigation" aria-label="Разделы приложения">
+        <button class="nav active" type="button" data-view="analyze" aria-controls="analyze" aria-current="page">
+          <span class="nav-icon icon-analysis" aria-hidden="true"></span><span>Анализ текста</span>
+        </button>
+        <button class="nav" type="button" data-view="history" aria-controls="history">
+          <span class="nav-icon icon-history" aria-hidden="true"></span><span>История</span>
+        </button>
+        <button class="nav" type="button" data-view="profile" aria-controls="profile">
+          <span class="nav-icon icon-profile" aria-hidden="true"></span><span>Мой профиль</span>
+        </button>
+      </nav>
+      <div class="account">
+        <span id="user-avatar" class="avatar" aria-hidden="true">{{ initials }}</span>
+        <div class="account-name">
+          <strong id="username">{{ display_name }}</strong>
+          <span>@{{ username }}</span>
+        </div>
+        <button id="logout" class="logout" type="button">Выйти</button>
+      </div>
+    </aside>
+
+    <main id="workspace" class="workspace" tabindex="-1">
+      <header class="workspace-header">
+        <div>
+          <h1 id="title" tabindex="-1">Анализ тональности</h1>
+          <p id="view-description">Определите эмоциональную окраску русскоязычного текста.</p>
+        </div>
+        <div class="model-status" id="model-status" data-mode="pending" role="status">
+          <span class="status-dot" aria-hidden="true"></span><span id="status">Готово к анализу</span>
+        </div>
+      </header>
+      <p id="workspace-error" class="feedback feedback-error" role="alert" hidden></p>
+      <noscript><p class="feedback feedback-error">Для работы приложения включите JavaScript.</p></noscript>
+
+      <section id="analyze" aria-label="Анализ текста">
+        <div class="analysis-grid">
+          <form id="analysis-form" class="panel editor">
+            <div class="panel-heading">
+              <h2><label for="text">Исходный текст</label></h2>
+              <span id="count" class="text-count">0 / 4000</span>
+            </div>
+            <textarea id="text" aria-describedby="count" placeholder="Введите или вставьте текст для анализа"></textarea>
+            <div class="example-group">
+              <span>Вставить пример</span>
+              <div class="examples">
+                <button type="button" class="tone-chip positive" data-text="Очень понравился результат! Всё отлично работает, спасибо за качественный сервис.">Позитивный</button>
+                <button type="button" class="tone-chip neutral" data-text="Заказ был оформлен сегодня, доставка запланирована на завтра.">Нейтральный</button>
+                <button type="button" class="tone-chip negative" data-text="Очень разочарован качеством. Всё работает плохо, а поддержка не помогла.">Негативный</button>
+              </div>
+            </div>
+            <p id="error" class="feedback feedback-error" role="alert" hidden></p>
+            <div class="panel-actions">
+              <button id="clear" class="button secondary" type="button">Очистить</button>
+              <button id="go" class="button primary" type="submit"><span id="go-label">Анализировать</span><span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+
+          <section class="panel result" aria-labelledby="result-title">
+            <div class="panel-heading"><h2 id="result-title">Результат</h2></div>
+            <p id="result-announcement" class="sr-only" role="status"></p>
+            <div id="empty" class="empty-result">
+              <div class="signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <h3>Ожидаем текст</h3>
+              <p>После анализа здесь появятся тональность и оценка уверенности.</p>
+            </div>
+            <div id="output" class="result-content" hidden>
+              <div class="result-summary">
+                <span id="result-mark" class="result-mark" aria-hidden="true"></span>
+                <div><h3 id="sentiment"></h3><p id="result-description"></p></div>
+              </div>
+              <div class="meter-heading"><label for="bar">Оценка уверенности</label><strong id="confidence"></strong></div>
+              <meter id="bar" min="0" max="100" value="0"></meter>
+              <dl class="result-meta">
+                <div><dt>Метод анализа</dt><dd id="method"></dd></div>
+                <div><dt>Дата и время</dt><dd id="created"></dd></div>
+              </dl>
+            </div>
+          </section>
+        </div>
+        <p class="model-note"><span aria-hidden="true">i</span> На оценку могут влиять контекст, ирония и сарказм.</p>
+      </section>
+
+      <section id="history" aria-label="История анализов" hidden>
+        <div class="panel history-panel">
+          <form id="history-filters" role="search" aria-label="Поиск в истории">
+            <fieldset id="history-fields" class="history-fields">
+              <legend class="sr-only">Фильтры истории</legend>
+              <div class="history-search">
+                <label class="field" for="history-query">Поиск по тексту
+                  <input id="history-query" name="q" type="search" placeholder="Слово или фраза">
+                </label>
+                <button class="button primary" type="submit">Найти</button>
+              </div>
+              <div class="field">
+                <label for="history-period">Период</label>
+                <select id="history-period" name="days">
+                  <option value="all">За всё время</option>
+                  <option value="7">За 7 дней</option>
+                  <option value="14">За 14 дней</option>
+                  <option value="30">За 30 дней</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="history-tone">Тональность</label>
+                <select id="history-tone" name="sentiment">
+                  <option value="all">Все тональности</option>
+                  {% for key, label in history_tones.items() %}
+                  <option value="{{ key }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <button id="history-reset" class="button secondary" type="button">Сбросить</button>
+            </fieldset>
+          </form>
+          <div class="history-toolbar">
+            <p id="history-total" class="history-total" role="status"></p>
+            <button id="clear-history" class="button danger" type="button" disabled>Очистить историю</button>
+          </div>
+          <p id="history-error" class="feedback feedback-error" role="alert" hidden></p>
+          <div id="history-list" class="history-list"></div>
+          <div id="history-pagination" class="history-pagination" aria-label="Страницы истории" hidden>
+            <button id="history-prev" class="button secondary" type="button">← Назад</button>
+            <span id="history-page"></span>
+            <button id="history-next" class="button secondary" type="button">Далее →</button>
+          </div>
+        </div>
+        <dialog id="history-dialog" class="confirm-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-message">
+          <form method="dialog">
+            <h2 id="dialog-title">Очистить историю?</h2>
+            <p id="dialog-message">Будут удалены все анализы вашего аккаунта за всё время. Восстановить их будет невозможно.</p>
+            <div class="panel-actions">
+              <button class="button secondary" value="cancel" autofocus>Отмена</button>
+              <button class="button danger-solid" value="delete">Удалить историю</button>
+            </div>
+          </form>
+        </dialog>
+      </section>
+
+      <section id="profile" aria-label="Данные профиля" hidden>
+        <div class="panel profile-panel">
+          <header class="profile-identity">
+            <span id="profile-avatar" class="avatar profile-avatar" aria-hidden="true">{{ initials }}</span>
+            <div class="profile-name">
+              <h2 id="profile-name">{{ display_name }}</h2>
+              <p>@{{ username }}</p>
+            </div>
+            <button id="profile-edit" class="button secondary" type="button">Редактировать профиль</button>
+          </header>
+          <dl id="profile-details" class="profile-details">
+            <div><dt>Год рождения</dt><dd id="profile-year">{{ user.birth_year or 'Не указан' }}</dd></div>
+          </dl>
+          <form id="profile-form" class="profile-form" method="post" hidden>
+            <div class="field-row">
+              <label class="field" for="profile-first-name">Имя
+                <input id="profile-first-name" value="{{ user.first_name or '' }}" maxlength="60" minlength="2" autocomplete="given-name" required>
+              </label>
+              <label class="field" for="profile-last-name">Фамилия
+                <input id="profile-last-name" value="{{ user.last_name or '' }}" maxlength="60" minlength="2" autocomplete="family-name" required>
+              </label>
+              <label class="field" for="profile-birth-year">Год рождения
+                <input id="profile-birth-year" type="number" min="1900" max="{{ current_year }}" step="1" value="{{ user.birth_year or '' }}" inputmode="numeric" autocomplete="bday-year" required>
+              </label>
+            </div>
+            <p id="profile-error" class="feedback feedback-error" role="alert" hidden></p>
+            <div class="profile-actions">
+              <button id="profile-save" class="button primary" type="submit">Сохранить изменения</button>
+              <button id="profile-cancel" class="button secondary" type="button">Отмена</button>
+            </div>
+          </form>
+          <p id="profile-feedback" class="profile-feedback" role="status"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
